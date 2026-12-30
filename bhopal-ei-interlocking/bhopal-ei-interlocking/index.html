@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bhopal Junction (BPL) — Electronic Interlocking VDU</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div class="vdu-column">
+      <header class="top-bar">
+        <div class="title-group">
+          <span class="station-code">BPL • WCR</span>
+          <h1>Bhopal Junction Electronic Interlocking VDU</h1>
+        </div>
+        <div class="hud-strip">
+          <div class="hud-pill"><span class="hud-k">MODE</span><span id="hudMode" class="hud-v mode-ai">AI AUTO</span></div>
+          <div class="hud-pill"><span class="hud-k">ACTIVE</span><span id="hudActive" class="hud-v">0</span></div>
+          <div class="hud-pill"><span class="hud-k">QUEUED</span><span id="hudQueued" class="hud-v">0</span></div>
+          <div class="hud-pill"><span class="hud-k">CLEARED</span><span id="hudCleared" class="hud-v">0</span></div>
+          <div class="hud-pill"><span class="hud-k">ROUTES</span><span id="hudRoutes" class="hud-v">0</span></div>
+          <div class="hud-pill"><span class="hud-k">CLOCK</span><span id="hudClock" class="hud-v">00:00:00</span></div>
+        </div>
+        <div class="top-actions">
+          <button id="btnModeToggle" class="btn btn-primary" title="Shortcut: M">AI AUTO</button>
+          <button id="btnPause" class="btn" title="Shortcut: Space">Pause</button>
+          <button id="btnSpeed" class="btn" title="Shortcuts: 1 / 2 / 3">1x</button>
+        </div>
+      </header>
+
+      <div class="block-rack">
+        <div class="ufsbi-box">
+          <div class="ufsbi-head">UFSBI BLOCK • ITARSI / RKMP (KM 830)</div>
+          <div class="ufsbi-lamps">
+            <span class="lamp-item"><i id="lampEtDn" class="lamp"></i>DN LINE</span>
+            <span class="lamp-item"><i id="lampEtMid" class="lamp"></i>3RD LINE</span>
+            <span class="lamp-item"><i id="lampEtUp" class="lamp"></i>UP LINE</span>
+            <span class="lamp-item"><i id="lampLcEt" class="lamp"></i>LC-ET</span>
+          </div>
+        </div>
+        <div class="ufsbi-center">
+          <div class="ufsbi-title">BHOPAL JUNCTION &nbsp; भोपाल जंक्शन &nbsp; (KM 836.78)</div>
+          <div id="vitalBanner" class="vital-banner ok">VITAL INTERLOCKING KERNEL: NORMAL • KAVACH ATP ACTIVE</div>
+        </div>
+        <div class="ufsbi-box">
+          <div class="ufsbi-head">UFSBI BLOCK • BINA (NSZ) / UJJAIN (SHRN)</div>
+          <div class="ufsbi-lamps">
+            <span class="lamp-item"><i id="lampUjn" class="lamp"></i>UJJAIN</span>
+            <span class="lamp-item"><i id="lampBnDn" class="lamp"></i>DN BINA</span>
+            <span class="lamp-item"><i id="lampBnUp" class="lamp"></i>UP BINA</span>
+            <span class="lamp-item"><i id="lampLcUjn" class="lamp"></i>LC-UJN</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="vduCanvas" width="1200" height="720"></canvas>
+      </div>
+
+      <div class="legend-bar">
+        <span><i class="swatch sw-free"></i> →/←/↔ FREE</span>
+        <span><i class="swatch sw-lock"></i> →/← LOCKED</span>
+        <span><i class="swatch sw-occ"></i> →/← OCCUPIED</span>
+        <span><i class="swatch sw-shunt"></i> →/← SHUNT / SH-RSV</span>
+        <span><i class="dot d-r"></i> R/STOP</span>
+        <span><i class="dot d-y"></i> Y/CAUT</span>
+        <span><i class="dot d-yy"></i> YY/ATTN</span>
+        <span><i class="dot d-g"></i> G/CLR</span>
+        <span><i class="dot d-sh"></i> SH-OFF</span>
+        <span class="shortcut-hint">Keys: [Space] Pause • [M] AI/Manual • [1/2/3] Speed • [Esc] Clear</span>
+      </div>
+
+      <div class="inspector-bar">
+        <div id="inspectorText" class="inspector-text">
+          Click any track, signal, turnout, LC gate, or train on the panel to inspect or issue manual commands.
+        </div>
+        <div id="inspectorActions" class="inspector-actions"></div>
+      </div>
+    </div>
+
+    <aside class="control-panel">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="dispatch">Dispatch</button>
+        <button class="tab-btn" data-tab="shunt">Shunt</button>
+        <button class="tab-btn" data-tab="manual">Manual</button>
+        <button class="tab-btn" data-tab="tsr">Routes & TSR</button>
+      </div>
+
+      <section id="tab-dispatch" class="tab-pane active">
+        <div class="card">
+          <div class="card-head">
+            <span>Scenarios & Auto Traffic</span>
+            <select id="selAutoTraffic" class="mini-select">
+              <option value="OFF">Auto: OFF</option>
+              <option value="LOW">Auto: LOW</option>
+              <option value="MED">Auto: MED</option>
+              <option value="HIGH">Auto: HIGH</option>
+            </select>
+          </div>
+          <div class="btn-grid-2">
+            <button id="btnRushHour" class="btn btn-accent">Rush Hour (5)</button>
+            <button id="btnRevTest" class="btn">UJN ↔ BINA Test</button>
+            <button id="btnAudit" class="btn btn-danger">Vital Safety Audit</button>
+            <button id="btnClearDone" class="btn">Reset Yard</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>Real Bhopal Presets</span></div>
+          <div id="presetList" class="preset-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>Custom Train Order</span></div>
+          <div class="form-grid">
+            <label>Code / Name</label>
+            <input id="inTrainCode" type="text" value="12155" maxlength="14">
+
+            <label>Category</label>
+            <select id="inTrainType">
+              <option value="VANDE_BHARAT">Vande Bharat (110k)</option>
+              <option value="SUPERFAST" selected>Superfast (100k)</option>
+              <option value="EXPRESS">Mail / Express (85k)</option>
+              <option value="FREIGHT">Freight / BCN (65k)</option>
+            </select>
+
+            <label>Origin Entry</label>
+            <select id="inOrigin">
+              <option value="ET_DN">Itarsi / RKMP (DN)</option>
+              <option value="ET_MID">Itarsi / RKMP (3rd)</option>
+              <option value="BN_UP">Bina / NSZ (UP)</option>
+              <option value="BN_MID">Bina / NSZ (3rd)</option>
+              <option value="UJN">Ujjain Branch (SHRN)</option>
+            </select>
+
+            <label>Via Platform</label>
+            <select id="inVia">
+              <option value="AUTO">AUTO (AI Decides)</option>
+              <option value="TC_PF1">PF-1 / UP Loop [30]</option>
+              <option value="TC_UP_MAIN">UP Main [110]</option>
+              <option value="TC_DN_MAIN">DN Main [110]</option>
+              <option value="TC_PF2">PF-2 / DN Loop [30]</option>
+              <option value="TC_PF3">PF-3 / Line 5 [30]</option>
+              <option value="TC_L6">Line 6 Goods [20]</option>
+              <option value="TC_L7">Line 7 Goods [20]</option>
+              <option value="TC_PF4">PF-4 / Line 8 [25]</option>
+              <option value="TC_PF5">PF-5 / Line 9 [25]</option>
+              <option value="TC_PF6">PF-6 / Line 10 [20]</option>
+            </select>
+
+            <label>Destination</label>
+            <select id="inDest">
+              <option value="BN_DN">Bina (DN Exit)</option>
+              <option value="ET_UP">Itarsi / RKMP (UP Exit)</option>
+              <option value="UJN">Ujjain (SHRN Exit)</option>
+              <option value="TERMINATE">Terminate at BPL</option>
+            </select>
+
+            <label>Halt (sec)</label>
+            <input id="inHalt" type="number" value="5" min="0" max="60" step="1">
+          </div>
+          <button id="btnSpawnCustom" class="btn btn-primary full-w">Dispatch Train</button>
+        </div>
+      </section>
+
+      <section id="tab-shunt" class="tab-pane">
+        <div class="card">
+          <div class="card-head"><span>Order 2-Leg Rake Shunting (≤15 km/h)</span></div>
+          <div class="form-grid">
+            <label>Select Rake</label>
+            <select id="inShuntRake"></select>
+
+            <label>Target Track</label>
+            <select id="inShuntTarget">
+              <option value="TC_PF1">PF-1 / UP Loop</option>
+              <option value="TC_PARCEL">Parcel Siding</option>
+              <option value="TC_PF2">PF-2 / DN Loop</option>
+              <option value="TC_PF3">PF-3 / Line 5</option>
+              <option value="TC_L6">Line 6 Goods</option>
+              <option value="TC_L7">Line 7 Goods</option>
+              <option value="TC_PF4">PF-4 / Line 8</option>
+              <option value="TC_PF5">PF-5 / Line 9</option>
+              <option value="TC_PF6">PF-6 / Line 10</option>
+            </select>
+
+            <label>Shunting End</label>
+            <select id="inShuntEnd">
+              <option value="BINA_END">Bina End (SLB-BINA / South Neck)</option>
+              <option value="ET_END">Itarsi End (SLB-ET)</option>
+            </select>
+          </div>
+          <button id="btnOrderShunt" class="btn btn-primary full-w">Execute Shunting Order</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>Stage New Stabled Rake</span></div>
+          <div class="form-grid">
+            <label>Rake ID</label>
+            <input id="inStageName" type="text" value="WDS6-RAKE" maxlength="14">
+
+            <label>Stage Track</label>
+            <select id="inStageTrack">
+              <option value="TC_PARCEL">Parcel Siding</option>
+              <option value="TC_PF1">PF-1</option>
+              <option value="TC_PF5">PF-5</option>
+              <option value="TC_PF6">PF-6</option>
+              <option value="TC_L6">Line 6 Goods</option>
+              <option value="TC_L7">Line 7 Goods</option>
+            </select>
+          </div>
+          <button id="btnStageRake" class="btn full-w">Place Rake on Track</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>Convert Parked Rake to Mainline Train</span></div>
+          <div class="form-grid">
+            <label>Parked Rake</label>
+            <select id="inConvertRake"></select>
+
+            <label>Depart Towards</label>
+            <select id="inConvertDest">
+              <option value="ET_UP">Itarsi / RKMP (UP)</option>
+              <option value="BN_DN">Bina (DN)</option>
+              <option value="UJN">Ujjain (SHRN)</option>
+            </select>
+          </div>
+          <button id="btnConvertRake" class="btn btn-accent full-w">Dispatch as Express</button>
+        </div>
+      </section>
+
+      <section id="tab-manual" class="tab-pane">
+        <div class="card">
+          <div class="card-head"><span>Station Master Manual Desk</span></div>
+          <p class="help-note">
+            Switch mode to <strong>MANUAL OVERRIDE</strong>, then click a Signal (GN) and click a destination platform or exit on the VDU to set an interlocked route.
+          </p>
+          <div class="btn-grid-2">
+            <button id="btnLcEt" class="btn">Toggle LC-ET</button>
+            <button id="btnLcUjn" class="btn">Toggle LC-UJN</button>
+            <button id="btnCancelSel" class="btn">Cancel Selection</button>
+            <button id="btnEmergencyRel" class="btn btn-danger">EUYN Release All</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>Point Machines (Click to Throw)</span></div>
+          <div id="pointGrid" class="chip-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>Live Signal Aspects</span></div>
+          <div id="signalGrid" class="signal-grid"></div>
+        </div>
+      </section>
+
+      <section id="tab-tsr" class="tab-pane">
+        <div class="card">
+          <div class="card-head"><span>Active Interlocked Routes</span></div>
+          <div id="activeRoutesTable" class="mini-table"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span>Train Signal Register (TSR)</span></div>
+          <div id="tsrTable" class="mini-table"></div>
+        </div>
+      </section>
+
+      <div class="log-card">
+        <div class="card-head">
+          <span>EI Kernel & AI Log</span>
+          <button id="btnClearLog" class="link-btn">Clear</button>
+        </div>
+        <div id="eventLog" class="event-log"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script defer src="src/topology.js"></script>
+  <script defer src="src/interlocking.js"></script>
+  <script defer src="src/dispatcher.js"></script>
+  <script defer src="src/renderer.js"></script>
+  <script defer src="src/main.js"></script>
+</body>
+</html>
